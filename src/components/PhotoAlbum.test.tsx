@@ -23,15 +23,20 @@ const mockPhotos = [
   },
 ]
 
+function paginatedResponse(photos: unknown[], totalCount: number) {
+  return {
+    ok: true,
+    headers: new Headers({ 'X-Total-Count': String(totalCount) }),
+    json: async () => photos,
+  } as Response
+}
+
 function mockFetch() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input)
 
     if (url === getPhotosUrl(1, 12)) {
-      return {
-        ok: true,
-        json: async () => mockPhotos,
-      } as Response
+      return paginatedResponse(mockPhotos, 2)
     }
 
     if (url === getAllAlbumPhotosUrl()) {
@@ -219,11 +224,11 @@ describe('PhotoAlbum', () => {
       const url = String(input)
 
       if (url === getPhotosUrl(1, 12)) {
-        return { ok: true, json: async () => pageOnePhotos } as Response
+        return paginatedResponse(pageOnePhotos, 24) as Response
       }
 
       if (url === getPhotosUrl(2, 12)) {
-        return { ok: true, json: async () => pageTwoPhotos } as Response
+        return paginatedResponse(pageTwoPhotos, 24) as Response
       }
 
       return { ok: false, status: 404 } as Response
@@ -280,5 +285,111 @@ describe('PhotoAlbum', () => {
       'src',
       'https://picsum.photos/seed/album-2/600/400',
     )
+  })
+
+  it('does not show pagination when search results fit on one page', async () => {
+    const allAlbumPhotos = Array.from({ length: 25 }, (_, index) => {
+      const id = index + 1
+      return {
+        albumId: 1,
+        id,
+        title: id <= 3 ? `match photo number ${id}` : `other photo number ${id}`,
+        url: `https://example.com/${id}-full`,
+        thumbnailUrl: `https://example.com/thumb/${id}`,
+      }
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+
+      if (url === getPhotosUrl(1, 12)) {
+        return paginatedResponse(allAlbumPhotos.slice(0, 12), 25) as Response
+      }
+
+      if (url === getAllAlbumPhotosUrl()) {
+        return {
+          ok: true,
+          json: async () => allAlbumPhotos,
+        } as Response
+      }
+
+      return { ok: false, status: 404 } as Response
+    })
+
+    const user = userEvent.setup()
+    renderWithTheme(<PhotoAlbum />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Showing page 1 of/i)).toBeInTheDocument()
+    })
+
+    await user.type(screen.getByLabelText(/search photo titles/i), 'match')
+
+    await waitFor(() => {
+      expect(screen.getByText(/3 photos match "match"/i)).toBeInTheDocument()
+    })
+
+    expect(
+      screen.queryByRole('button', { name: /go to next page/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/No matching photos to display/i)).not.toBeInTheDocument()
+  })
+
+  it('fetches the full album only once across search and split view toggles', async () => {
+    const fetchSpy = mockFetch()
+    const user = userEvent.setup()
+    renderWithTheme(<PhotoAlbum />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Showing page 1 of/i)).toBeInTheDocument()
+    })
+
+    await user.type(screen.getByLabelText(/search photo titles/i), 'fun')
+    await waitFor(() => {
+      expect(screen.getByText(/1 photo match "fun"/i)).toBeInTheDocument()
+    })
+
+    await user.clear(screen.getByLabelText(/search photo titles/i))
+    await waitFor(() => {
+      expect(screen.getByText(/Showing page 1 of/i)).toBeInTheDocument()
+    })
+
+    await user.type(screen.getByLabelText(/search photo titles/i), 'fun')
+    await waitFor(() => {
+      expect(screen.getByText(/1 photo match "fun"/i)).toBeInTheDocument()
+    })
+
+    await user.clear(screen.getByLabelText(/search photo titles/i))
+    await waitFor(() => {
+      expect(screen.getByText(/Showing page 1 of/i)).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getAllByRole('button', { name: /view full size/i })[0],
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: /full size photo preview/i }),
+      ).toBeInTheDocument()
+    })
+
+    await user.click(screen.getByRole('button', { name: /close full size view/i }))
+    await waitFor(() => {
+      expect(screen.getByLabelText(/photo results/i)).toBeInTheDocument()
+    })
+
+    await user.click(
+      screen.getAllByRole('button', { name: /view full size/i })[0],
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: /full size photo preview/i }),
+      ).toBeInTheDocument()
+    })
+
+    const allAlbumFetches = fetchSpy.mock.calls.filter(
+      ([input]) => String(input) === getAllAlbumPhotosUrl(),
+    )
+    expect(allAlbumFetches).toHaveLength(1)
   })
 })

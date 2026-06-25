@@ -89,7 +89,7 @@ export function PhotoThumbnailItem({
     >
       <ThumbnailImage
         src={photo.thumbnailUrl}
-        alt={`Thumbnail for ${photo.title}`}
+        alt=""
         loading="lazy"
       />
     </ThumbnailButton>

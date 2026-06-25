@@ -10,12 +10,14 @@ type UseAsyncPhotosOptions<T> = {
   enabled: boolean
   fetcher: (signal: AbortSignal) => Promise<T>
   deps?: unknown[]
+  refetchOnReenable?: boolean
 }
 
 export function useAsyncPhotos<T>({
   enabled,
   fetcher,
   deps = [],
+  refetchOnReenable = true,
 }: UseAsyncPhotosOptions<T>) {
   const [state, setState] = useState<AsyncState<T>>({
     data: null,
@@ -24,6 +26,8 @@ export function useAsyncPhotos<T>({
   })
   const fetcherRef = useRef(fetcher)
   fetcherRef.current = fetcher
+  const dataRef = useRef(state.data)
+  dataRef.current = state.data
 
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -71,6 +75,10 @@ export function useAsyncPhotos<T>({
       return
     }
 
+    if (!refetchOnReenable && dataRef.current !== null) {
+      return
+    }
+
     const controller = new AbortController()
     load(controller.signal)
 
@@ -78,7 +86,7 @@ export function useAsyncPhotos<T>({
       controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, load, ...deps])
+  }, [enabled, load, refetchOnReenable, ...deps])
 
   return {
     ...state,

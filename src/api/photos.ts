@@ -6,12 +6,18 @@ export { getPaginatedPhotosUrl as getPhotosUrl, PHOTO_CONFIG }
 
 export type FetchPhotosResult = {
   photos: Photo[]
+  totalCount?: number
+}
+
+type RequestPhotosResult = {
+  photos: Photo[]
+  totalCount?: number
 }
 
 async function requestPhotos(
   url: string,
   signal?: AbortSignal,
-): Promise<Photo[]> {
+): Promise<RequestPhotosResult> {
   const response = await fetch(url, { signal })
 
   if (!response.ok) {
@@ -19,7 +25,10 @@ async function requestPhotos(
   }
 
   const raw = await response.json()
-  return parsePhotos(raw)
+  const header = response.headers.get('X-Total-Count')
+  const totalCount = header ? Number(header) : undefined
+
+  return { photos: parsePhotos(raw), totalCount }
 }
 
 export function withReliableImageUrls(photo: Photo): Photo {
@@ -42,18 +51,18 @@ export async function fetchAlbumPhotos(
   limit: number = PHOTO_CONFIG.pageSize,
   signal?: AbortSignal,
 ): Promise<FetchPhotosResult> {
-  const photos = await requestPhotos(
+  const { photos, totalCount } = await requestPhotos(
     getPaginatedPhotosUrl(page, limit),
     signal,
   )
 
-  return { photos: normalizePhotos(photos) }
+  return { photos: normalizePhotos(photos), totalCount }
 };
 
 export async function fetchAllAlbumPhotos(
   signal?: AbortSignal,
 ): Promise<FetchPhotosResult> {
-  const photos = await requestPhotos(getAllAlbumPhotosUrl(), signal)
+  const { photos } = await requestPhotos(getAllAlbumPhotosUrl(), signal)
 
   return { photos: normalizePhotos(photos) }
 }

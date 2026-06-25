@@ -65,7 +65,7 @@ export function Pagination({
       >
         Previous
       </Button>
-      <Status aria-live="polite">
+      <Status>
         Page {page} of {totalPages}
       </Status>
       <Button

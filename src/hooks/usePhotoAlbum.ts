@@ -23,6 +23,7 @@ export function usePhotoAlbum() {
   const allPhotosQuery = useAsyncPhotos({
     enabled: needsAllPhotos,
     fetcher: (signal) => fetchAllAlbumPhotos(signal),
+    refetchOnReenable: false,
   })
 
   const photos = pageQuery.data?.photos ?? []
@@ -80,16 +81,26 @@ export function usePhotoAlbum() {
     : (allPhotos ?? photos)
 
   const totalPhotos = useMemo(() => {
-    if (allPhotos) {
-      return allPhotos.length
+    if (isSearching) {
+      return filteredPhotos.length
     }
 
-    if (!isSearching && photos.length > 0 && photos.length < PHOTO_CONFIG.pageSize) {
+    if (pageQuery.data?.totalCount != null) {
+      return pageQuery.data.totalCount
+    }
+
+    if (photos.length > 0 && photos.length < PHOTO_CONFIG.pageSize) {
       return (page - 1) * PHOTO_CONFIG.pageSize + photos.length
     }
 
-    return PHOTO_CONFIG.estimatedAlbumSize
-  }, [allPhotos, isSearching, page, photos.length])
+    return 0
+  }, [
+    filteredPhotos.length,
+    isSearching,
+    page,
+    pageQuery.data?.totalCount,
+    photos.length,
+  ])
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(totalPhotos / PHOTO_CONFIG.pageSize)),
