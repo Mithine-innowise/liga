@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPhotosUrl } from '../api/photos'
-import { getAllAlbumPhotosUrl } from '../config/photos'
+import { getAlbumPhotosUrl } from '../config/photos'
 import { renderWithTheme } from '../test/renderWithTheme'
 import { PhotoAlbum } from './PhotoAlbum'
 
@@ -23,27 +22,17 @@ const mockPhotos = [
   },
 ]
 
-function paginatedResponse(photos: unknown[], totalCount: number) {
+function albumResponse(photos: unknown[]) {
   return {
     ok: true,
-    headers: new Headers({ 'X-Total-Count': String(totalCount) }),
     json: async () => photos,
   } as Response
 }
 
-function mockFetch() {
+function mockFetch(photos: unknown[] = mockPhotos) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const url = String(input)
-
-    if (url === getPhotosUrl(1, 12)) {
-      return paginatedResponse(mockPhotos, 2)
-    }
-
-    if (url === getAllAlbumPhotosUrl()) {
-      return {
-        ok: true,
-        json: async () => mockPhotos,
-      } as Response
+    if (String(input) === getAlbumPhotosUrl()) {
+      return albumResponse(photos)
     }
 
     return {
@@ -205,34 +194,18 @@ describe('PhotoAlbum', () => {
   })
 
   it('loads the next page of photos when Next is clicked', async () => {
-    const makePhotos = (start: number, count: number) =>
-      Array.from({ length: count }, (_, index) => {
-        const id = start + index
-        return {
-          albumId: 1,
-          id,
-          title: `photo number ${id}`,
-          url: `https://example.com/${id}-full`,
-          thumbnailUrl: `https://example.com/thumb/${id}`,
-        }
-      })
-
-    const pageOnePhotos = makePhotos(1, 12)
-    const pageTwoPhotos = makePhotos(13, 12)
-
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input)
-
-      if (url === getPhotosUrl(1, 12)) {
-        return paginatedResponse(pageOnePhotos, 24) as Response
+    const allPhotos = Array.from({ length: 24 }, (_, index) => {
+      const id = index + 1
+      return {
+        albumId: 1,
+        id,
+        title: `photo number ${id}`,
+        url: `https://example.com/${id}-full`,
+        thumbnailUrl: `https://example.com/thumb/${id}`,
       }
-
-      if (url === getPhotosUrl(2, 12)) {
-        return paginatedResponse(pageTwoPhotos, 24) as Response
-      }
-
-      return { ok: false, status: 404 } as Response
     })
+
+    mockFetch(allPhotos)
 
     const user = userEvent.setup()
     renderWithTheme(<PhotoAlbum />)
@@ -299,22 +272,7 @@ describe('PhotoAlbum', () => {
       }
     })
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input)
-
-      if (url === getPhotosUrl(1, 12)) {
-        return paginatedResponse(allAlbumPhotos.slice(0, 12), 25) as Response
-      }
-
-      if (url === getAllAlbumPhotosUrl()) {
-        return {
-          ok: true,
-          json: async () => allAlbumPhotos,
-        } as Response
-      }
-
-      return { ok: false, status: 404 } as Response
-    })
+    mockFetch(allAlbumPhotos)
 
     const user = userEvent.setup()
     renderWithTheme(<PhotoAlbum />)
@@ -335,7 +293,7 @@ describe('PhotoAlbum', () => {
     expect(screen.queryByText(/No matching photos to display/i)).not.toBeInTheDocument()
   })
 
-  it('fetches the full album only once across search and split view toggles', async () => {
+  it('fetches the album only once across search and split view toggles', async () => {
     const fetchSpy = mockFetch()
     const user = userEvent.setup()
     renderWithTheme(<PhotoAlbum />)
@@ -387,9 +345,9 @@ describe('PhotoAlbum', () => {
       ).toBeInTheDocument()
     })
 
-    const allAlbumFetches = fetchSpy.mock.calls.filter(
-      ([input]) => String(input) === getAllAlbumPhotosUrl(),
+    const albumFetches = fetchSpy.mock.calls.filter(
+      ([input]) => String(input) === getAlbumPhotosUrl(),
     )
-    expect(allAlbumFetches).toHaveLength(1)
+    expect(albumFetches).toHaveLength(1)
   })
 })

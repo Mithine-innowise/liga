@@ -1,25 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPaginatedPhotosUrl } from '../config/photos'
-import { fetchAlbumPhotos, getPhotosUrl, withReliableImageUrls } from './photos'
+import { getAlbumPhotosUrl } from '../config/photos'
+import { fetchAlbumPhotos, withReliableImageUrls } from './photos'
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('getPhotosUrl', () => {
-  it('builds a paginated album photos URL', () => {
-    expect(getPhotosUrl(2, 12)).toBe(getPaginatedPhotosUrl(2, 12))
-    expect(getPhotosUrl(2, 12)).toBe(
-      'https://jsonplaceholder.typicode.com/photos?albumId=1&_page=2&_limit=12',
+describe('getAlbumPhotosUrl', () => {
+  it('builds the album photos URL', () => {
+    expect(getAlbumPhotosUrl()).toBe(
+      'https://jsonplaceholder.typicode.com/albums/1/photos',
     )
   })
 })
 
 describe('fetchAlbumPhotos', () => {
-  it('reads totalCount from the X-Total-Count response header', async () => {
+  it('parses and normalizes photos from the album endpoint', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      headers: new Headers({ 'X-Total-Count': '50' }),
       json: async () => [
         {
           albumId: 1,
@@ -31,11 +29,17 @@ describe('fetchAlbumPhotos', () => {
       ],
     } as Response)
 
-    const result = await fetchAlbumPhotos(1, 12)
+    const result = await fetchAlbumPhotos()
 
-    expect(result.totalCount).toBe(50)
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      getAlbumPhotosUrl(),
+      expect.objectContaining({}),
+    )
     expect(result.photos).toHaveLength(1)
     expect(result.photos[0]?.title).toBe('test photo')
+    expect(result.photos[0]?.url).toBe(
+      'https://picsum.photos/seed/album-1/600/400',
+    )
   })
 })
 

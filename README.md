@@ -41,7 +41,7 @@ npm test
 
 ## Features
 
-- Fetches album photos from JSONPlaceholder with server-side pagination (`_page` / `_limit`)
+- Fetches album 1 photos from JSONPlaceholder in a single request (`/albums/1/photos`)
 - Displays thumbnail, title, and full-size view for each photo
 - Split-view layout: large image on the left, scrollable thumbnails on the right
 - Close button and Escape key return to the default gallery grid
@@ -62,8 +62,8 @@ npm test
 - A photo is included in results when at least one word in its title contains the search term as a substring.
 - Highlighting applies to every word that contains the search term, not only exact matches.
 - Word boundaries are defined by whitespace, so `"fun"` does not match `"fu n"`.
-- Photos are paginated 12 per page via `https://jsonplaceholder.typicode.com/photos?albumId=1&_page=&_limit=`.
-- Search loads the full album once and filters client-side across all titles.
+- Photos are loaded from `https://jsonplaceholder.typicode.com/albums/1/photos` and paginated 12 per page on the client.
+- Search filters the cached album client-side across all titles.
 - JSONPlaceholder image URLs are replaced with Picsum URLs because `via.placeholder.com` is unreliable.
 - Split-view shows all album photos in the thumbnail rail when browsing; search results when filtering.
 - On mobile, the split-view stacks vertically with a horizontal thumbnail strip.
@@ -79,7 +79,7 @@ npm test
 
 ## Trade-offs (4-hour scope)
 
-- Search triggers a one-time fetch of all album photos for full-title filtering.
+- Album 1 has ~50 photos, so a single fetch plus client pagination and search is sufficient.
 - No debouncing on search input because filtering is instantaneous for this dataset.
 - Custom hooks instead of React Query to keep dependencies light.
 - Framer Motion adds a small bundle cost in exchange for polished transitions.

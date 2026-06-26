@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fetchAlbumPhotos, fetchAllAlbumPhotos } from '../api/photos'
+import { fetchAlbumPhotos } from '../api/photos'
 import { PHOTO_CONFIG } from '../config/photos'
 import type { Photo } from '../types/photo'
 import { filterPhotosByTitle } from '../utils/searchPhotos'
@@ -11,23 +11,13 @@ export function usePhotoAlbum() {
   const [page, setPage] = useState(1)
   const lastFocusedPhotoIdRef = useRef<number | null>(null)
 
+  const albumQuery = useAsyncPhotos({
+    enabled: true,
+    fetcher: (signal) => fetchAlbumPhotos(signal),
+  })
+
+  const allPhotos = albumQuery.data?.photos ?? []
   const isSearching = searchQuery.length > 0
-  const needsAllPhotos = isSearching || Boolean(selectedPhoto)
-
-  const pageQuery = useAsyncPhotos({
-    enabled: !isSearching,
-    fetcher: (signal) => fetchAlbumPhotos(page, PHOTO_CONFIG.pageSize, signal),
-    deps: [page, PHOTO_CONFIG.pageSize],
-  })
-
-  const allPhotosQuery = useAsyncPhotos({
-    enabled: needsAllPhotos,
-    fetcher: (signal) => fetchAllAlbumPhotos(signal),
-    refetchOnReenable: false,
-  })
-
-  const photos = pageQuery.data?.photos ?? []
-  const allPhotos = allPhotosQuery.data?.photos ?? null
 
   const handleSearchChange = useCallback((query: string) => {
     setSelectedPhoto(null)
@@ -61,65 +51,34 @@ export function usePhotoAlbum() {
 
   const filteredPhotos = useMemo(() => {
     if (!isSearching) {
-      return photos
+      return allPhotos
     }
 
-    return filterPhotosByTitle(allPhotos ?? [], searchQuery)
-  }, [allPhotos, isSearching, photos, searchQuery])
+    return filterPhotosByTitle(allPhotos, searchQuery)
+  }, [allPhotos, isSearching, searchQuery])
 
   const paginatedPhotos = useMemo(() => {
-    if (!isSearching) {
-      return filteredPhotos
-    }
-
     const start = (page - 1) * PHOTO_CONFIG.pageSize
     return filteredPhotos.slice(start, start + PHOTO_CONFIG.pageSize)
-  }, [filteredPhotos, isSearching, page])
+  }, [filteredPhotos, page])
 
-  const splitViewPhotos = isSearching
-    ? filteredPhotos
-    : (allPhotos ?? photos)
+  const splitViewPhotos = filteredPhotos
 
-  const totalPhotos = useMemo(() => {
-    if (isSearching) {
-      return filteredPhotos.length
-    }
-
-    if (pageQuery.data?.totalCount != null) {
-      return pageQuery.data.totalCount
-    }
-
-    if (photos.length > 0 && photos.length < PHOTO_CONFIG.pageSize) {
-      return (page - 1) * PHOTO_CONFIG.pageSize + photos.length
-    }
-
-    return 0
-  }, [
-    filteredPhotos.length,
-    isSearching,
-    page,
-    pageQuery.data?.totalCount,
-    photos.length,
-  ])
+  const totalPhotos = filteredPhotos.length
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(totalPhotos / PHOTO_CONFIG.pageSize)),
     [totalPhotos],
   )
 
-  const isGalleryLoading = isSearching
-    ? allPhotosQuery.isLoading && !allPhotos
-    : pageQuery.isLoading && photos.length === 0
+  const isGalleryLoading = albumQuery.isLoading && allPhotos.length === 0
 
   const isSplitViewLoading =
-    Boolean(selectedPhoto) && allPhotosQuery.isLoading && !allPhotos && !isSearching
+    Boolean(selectedPhoto) && albumQuery.isLoading && allPhotos.length === 0
 
-  const error = pageQuery.error ?? allPhotosQuery.error
+  const error = albumQuery.error
 
-  const retry = useCallback(() => {
-    pageQuery.retry()
-    allPhotosQuery.retry()
-  }, [allPhotosQuery, pageQuery])
+  const retry = albumQuery.retry
 
   const resultsMessage = useMemo(() => {
     if (isGalleryLoading) {
@@ -146,12 +105,13 @@ export function usePhotoAlbum() {
       return `${filteredPhotos.length} ${photoLabel} match "${searchQuery}".`
     }
 
-    return `Showing page ${page} of ${totalPages} (${filteredPhotos.length} on this page).`
+    return `Showing page ${page} of ${totalPages} (${paginatedPhotos.length} on this page).`
   }, [
     error,
     filteredPhotos.length,
     isGalleryLoading,
     page,
+    paginatedPhotos.length,
     searchQuery,
     selectedPhoto,
     totalPages,
@@ -166,7 +126,7 @@ export function usePhotoAlbum() {
     totalPages,
     isGalleryLoading,
     isSplitViewLoading,
-    isPageLoading: pageQuery.isLoading,
+    isPageLoading: false,
     error,
     resultsMessage,
     handleSearchChange,

@@ -1,34 +1,11 @@
-import { PHOTO_CONFIG, getAllAlbumPhotosUrl, getPaginatedPhotosUrl } from '../config/photos'
+import { PHOTO_CONFIG, getAlbumPhotosUrl } from '../config/photos'
 import type { Photo } from '../types/photo'
 import { parsePhotos } from './photoValidation'
 
-export { getPaginatedPhotosUrl as getPhotosUrl, PHOTO_CONFIG }
+export { getAlbumPhotosUrl, PHOTO_CONFIG }
 
 export type FetchPhotosResult = {
   photos: Photo[]
-  totalCount?: number
-}
-
-type RequestPhotosResult = {
-  photos: Photo[]
-  totalCount?: number
-}
-
-async function requestPhotos(
-  url: string,
-  signal?: AbortSignal,
-): Promise<RequestPhotosResult> {
-  const response = await fetch(url, { signal })
-
-  if (!response.ok) {
-    throw new Error(`Failed to load photos (${response.status})`)
-  }
-
-  const raw = await response.json()
-  const header = response.headers.get('X-Total-Count')
-  const totalCount = header ? Number(header) : undefined
-
-  return { photos: parsePhotos(raw), totalCount }
 }
 
 export function withReliableImageUrls(photo: Photo): Photo {
@@ -47,22 +24,15 @@ function normalizePhotos(photos: Photo[]): Photo[] {
 }
 
 export async function fetchAlbumPhotos(
-  page: number,
-  limit: number = PHOTO_CONFIG.pageSize,
   signal?: AbortSignal,
 ): Promise<FetchPhotosResult> {
-  const { photos, totalCount } = await requestPhotos(
-    getPaginatedPhotosUrl(page, limit),
-    signal,
-  )
+  const response = await fetch(getAlbumPhotosUrl(), { signal })
 
-  return { photos: normalizePhotos(photos), totalCount }
-};
+  if (!response.ok) {
+    throw new Error(`Failed to load photos (${response.status})`)
+  }
 
-export async function fetchAllAlbumPhotos(
-  signal?: AbortSignal,
-): Promise<FetchPhotosResult> {
-  const { photos } = await requestPhotos(getAllAlbumPhotosUrl(), signal)
+  const raw = await response.json()
 
-  return { photos: normalizePhotos(photos) }
+  return { photos: normalizePhotos(parsePhotos(raw)) }
 }

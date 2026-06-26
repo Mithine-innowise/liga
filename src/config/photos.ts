@@ -9,12 +9,7 @@ export const PHOTO_CONFIG = {
   imageProviderBaseUrl: "https://picsum.photos/seed",
 } as const;
 
-export function getPaginatedPhotosUrl(page: number, limit: number): string {
-  const { apiBaseUrl, albumId } = PHOTO_CONFIG;
-  return `${apiBaseUrl}/photos?albumId=${albumId}&_page=${page}&_limit=${limit}`;
-}
-
-export function getAllAlbumPhotosUrl(): string {
+export function getAlbumPhotosUrl(): string {
   const { apiBaseUrl, albumId } = PHOTO_CONFIG;
   return `${apiBaseUrl}/albums/${albumId}/photos`;
 }
